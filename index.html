@@ -162,8 +162,39 @@
       min-width: 100px;
     }
     .score-chip.me { border-color: var(--accent); background: #fff9ee; }
+    .score-chip.clickable { cursor: pointer; }
+    .score-chip.clickable:active { transform: scale(0.96); }
+    .score-chip.timer-active {
+      border: 2px solid var(--ng);
+      background: var(--ng-bg);
+    }
     .score-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 96px; }
     .score-val { font-size: 0.78rem; color: var(--muted); }
+
+    /* 15秒カウントダウンバー */
+    .timer-banner {
+      background: var(--ink);
+      color: #fff;
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+    }
+    .timer-banner.urgent {
+      background: var(--ng);
+      animation: pulseBg 0.6s ease-in-out infinite alternate;
+    }
+    @keyframes pulseBg {
+      from { opacity: 1; }
+      to { opacity: 0.78; }
+    }
+    .timer-count {
+      font-size: 1.5rem;
+      font-variant-numeric: tabular-nums;
+    }
 
     .vinyl-stage {
       display: flex;
@@ -423,7 +454,7 @@
       </div>
     </section>
 
-    <!-- 2. 子向け招待・QRコード専用ページ（別ページ表示対応） -->
+    <!-- 2. 子向け招待・QRコード専用ページ -->
     <section id="view-invite-page" class="hidden">
       <div class="card" style="text-align:center;">
         <div class="muted">参加者（子）の招待ページ</div>
@@ -496,6 +527,15 @@
     <!-- 4. プレイ中 -->
     <section id="view-playing" class="hidden">
       <div class="score-bar" id="score-bar"></div>
+      <div class="muted" style="font-size:0.74rem; margin:-4px 0 8px 2px;">※プレイヤー名をタップすると15秒タイマーが開始します</div>
+
+      <div id="turn-timer-banner" class="timer-banner hidden">
+        <span id="turn-timer-label">⏱ 解答タイム</span>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span id="turn-timer-count" class="timer-count">15s</span>
+          <button id="btn-stop-timer" class="btn-ghost btn-sm" style="color:#fff; border-color:rgba(255,255,255,0.4);">停止</button>
+        </div>
+      </div>
 
       <div class="card vinyl-stage">
         <div class="muted" id="playing-round-label">第 1 問</div>
@@ -616,6 +656,7 @@
   <script>
     const MASTER_PASSWORD = "soeta";
     const STORAGE_ROOM_KEY = "hitster_last_room";
+    const ANSWER_LIMIT_SEC = 15;
 
     const firebaseConfig = {
     apiKey: "AIzaSyCvBKFwYfP-xG_HO3pT3xBvFfqswfu2qiM",
@@ -654,6 +695,7 @@
     let ytPlayer = null;
     let ytReady = false;
     let clipTimer = null;
+    let turnTimerInterval = null;
 
     let chwaziTouches = [];
     let chwaziSong = null;
@@ -697,7 +739,6 @@
           bindEvents();
           return;
         }
-        // 既に参加済みの部屋ならそのまま自動復帰
         const snap = await db.collection("hitster_rooms").doc(urlRoom).get();
         if (snap.exists && snap.data().players && snap.data().players[myUid]) {
           joinListener(urlRoom);
@@ -822,6 +863,48 @@
       }
     }
 
+    async function startPlayerTimer(uid, name) {
+      if (!currentRoomId || !roomData) return;
+      const cur = roomData.turnTimer;
+      if (cur && cur.uid === uid && cur.endAt > Date.now()) {
+        await stopPlayerTimer();
+        return;
+      }
+      const endAt = Date.now() + ANSWER_LIMIT_SEC * 1000;
+      await db.collection("hitster_rooms").doc(currentRoomId).update({
+        turnTimer: { uid, name, endAt }
+      });
+    }
+
+    async function stopPlayerTimer() {
+      if (!currentRoomId) return;
+      await db.collection("hitster_rooms").doc(currentRoomId).update({
+        turnTimer: null
+      });
+    }
+
+    function syncTurnTimerUI() {
+      clearInterval(turnTimerInterval);
+      const banner = $("turn-timer-banner");
+      const timer = roomData ? roomData.turnTimer : null;
+      if (!timer || !timer.endAt) {
+        banner.classList.add("hidden");
+        return;
+      }
+      banner.classList.remove("hidden");
+      const tick = () => {
+        const remain = Math.max(0, Math.ceil((timer.endAt - Date.now()) / 1000));
+        $("turn-timer-label").textContent = remain > 0
+          ? `⏱ ${timer.name} の解答タイム`
+          : `⌛ ${timer.name} タイムアップ！`;
+        $("turn-timer-count").textContent = `${remain}s`;
+        banner.classList.toggle("urgent", remain <= 5);
+        if (remain <= 0) clearInterval(turnTimerInterval);
+      };
+      tick();
+      turnTimerInterval = setInterval(tick, 200);
+    }
+
     async function createRoom() {
       const err = $("home-error");
       err.classList.add("hidden");
@@ -845,6 +928,7 @@
         currentSongId: null,
         usedSongIds: [],
         isPlayingAudio: false,
+        turnTimer: null,
         guesses: {},
         players: {
           [myUid]: { name, timeline: [], correctCount: 0 }
@@ -995,22 +1079,33 @@
       const list = Object.entries(roomData.players || {})
         .sort((a, b) => (b[1].correctCount || 0) - (a[1].correctCount || 0));
       const guesses = roomData.guesses || {};
+      const activeTimerUid = roomData.turnTimer ? roomData.turnTimer.uid : null;
+
       $(targetId).innerHTML = list.map(([uid, p]) => {
         const done = guesses[uid] !== undefined;
         const status = roomData.phase === "playing" ? (done ? " ✅" : " …") : "";
         const wins = p.correctCount || 0;
+        const isTimer = activeTimerUid === uid;
         return `
-          <div class="score-chip ${uid === myUid ? "me" : ""}">
+          <div class="score-chip clickable ${uid === myUid ? "me" : ""} ${isTimer ? "timer-active" : ""}" data-timer-uid="${uid}" data-timer-name="${escapeHtml(p.name)}">
             <div class="score-name">${escapeHtml(p.name)}${status}</div>
             <div class="score-val">当たり ${wins} / ${targetWins}</div>
           </div>
         `;
       }).join("");
+
+      $(targetId).querySelectorAll("[data-timer-uid]").forEach((el) => {
+        el.addEventListener("click", () => {
+          startPlayerTimer(el.dataset.timerUid, el.dataset.timerName);
+        });
+      });
     }
 
     function renderPlaying() {
       const targetWins = roomData.targetWins || 6;
       renderScoreBar("score-bar");
+      syncTurnTimerUI();
+
       $("playing-round-label").textContent = `第 ${roomData.round} 問（目標：当たり ${targetWins} 回）`;
       $("playing-vinyl").classList.toggle("spinning", !!roomData.isPlayingAudio);
       $("audio-status").textContent = roomData.isPlayingAudio ? "♪ サビ再生中..." : "マスターの再生ボタンを押してください";
@@ -1079,6 +1174,7 @@
 
     function renderRevealed() {
       renderScoreBar("score-bar-reveal");
+      clearInterval(turnTimerInterval);
       const song = getSongById(roomData.currentSongId);
       if (!song) return;
 
@@ -1100,6 +1196,7 @@
     }
 
     function renderFinished() {
+      clearInterval(turnTimerInterval);
       const targetWins = roomData.targetWins || 6;
       const list = Object.entries(roomData.players || {})
         .sort((a, b) => (b[1].correctCount || 0) - (a[1].correctCount || 0));
@@ -1153,7 +1250,7 @@
 
       if (roomData.mode === "chwazi") {
         chwaziUsed = new Set();
-        await db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "playing" });
+        await db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "playing", turnTimer: null });
         return;
       }
 
@@ -1183,6 +1280,7 @@
         currentSongId: firstSong.id,
         usedSongIds: used,
         isPlayingAudio: false,
+        turnTimer: null,
         guesses: {},
         history: []
       });
@@ -1233,6 +1331,7 @@
         await db.collection("hitster_rooms").doc(currentRoomId).update({
           phase: "revealed",
           isPlayingAudio: false,
+          turnTimer: null,
           players: updatedPlayers,
           history: firebase.firestore.FieldValue.arrayUnion(historyItem)
         });
@@ -1246,13 +1345,13 @@
       const targetWins = roomData.targetWins || 6;
       const hasWinner = Object.values(roomData.players || {}).some((p) => (p.correctCount || 0) >= targetWins);
       if (hasWinner) {
-        await db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "finished" });
+        await db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "finished", turnTimer: null });
         return;
       }
       const pool = getFilteredSongs(roomData.selectedGenres);
       const nextSong = pickRandomSong(pool, roomData.usedSongIds || []);
       if (!nextSong) {
-        await db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "finished" });
+        await db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "finished", turnTimer: null });
         return;
       }
       await db.collection("hitster_rooms").doc(currentRoomId).update({
@@ -1261,6 +1360,7 @@
         currentSongId: nextSong.id,
         usedSongIds: [...(roomData.usedSongIds || []), nextSong.id],
         isPlayingAudio: false,
+        turnTimer: null,
         guesses: {}
       });
     }
@@ -1278,6 +1378,7 @@
         currentSongId: alt.id,
         usedSongIds: [...(roomData.usedSongIds || []), alt.id],
         isPlayingAudio: false,
+        turnTimer: null,
         guesses: {}
       });
     }
@@ -1333,6 +1434,7 @@
 
     function bindEvents() {
       $("btn-soft-refresh").addEventListener("click", softRefresh);
+      $("btn-stop-timer").addEventListener("click", stopPlayerTimer);
 
       $("btn-toggle-master").addEventListener("click", () => {
         $("master-auth-box").classList.toggle("hidden");
@@ -1347,7 +1449,6 @@
         setTimeout(() => ($("btn-copy-url").textContent = "招待URLをコピー"), 1500);
       });
 
-      // 子向け QR・URL 専用ページを開く
       $("btn-open-invite-page").addEventListener("click", () => {
         showInvitePage = true;
         renderInvitePage(currentRoomId);
@@ -1416,7 +1517,7 @@
       $("btn-next-round").addEventListener("click", nextRound);
       $("btn-back-lobby").addEventListener("click", () => {
         if (!isHost()) return;
-        db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "lobby", guesses: {} });
+        db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "lobby", guesses: {}, turnTimer: null });
       });
 
       $("chwazi-arena").addEventListener("touchstart", handleChwaziTouch, { passive: false });
@@ -1441,7 +1542,7 @@
       $("btn-chwazi-exit").addEventListener("click", () => {
         stopClipLocal();
         if (isHost()) {
-          db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "lobby" });
+          db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "lobby", turnTimer: null });
         }
       });
 
