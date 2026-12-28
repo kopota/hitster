@@ -817,9 +817,26 @@
       return avail[Math.floor(Math.random() * avail.length)];
     }
 
+    const previewAudio = new Audio();
+    previewAudio.preload = "auto";
+
     function playClipLocal(song) {
       if (!song) return;
       clearTimeout(clipTimer);
+      if (song.previewUrl) {
+        if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === "function") ytPlayer.pauseVideo();
+        previewAudio.src = song.previewUrl;
+        previewAudio.currentTime = 0;
+        previewAudio.play().catch(() => {
+          $("audio-status").textContent = "⚠ 再生できませんでした。もう一度押してください。";
+        });
+        if (currentRoomId && isHost() && roomData && roomData.phase === "playing") {
+          db.collection("hitster_rooms").doc(currentRoomId).update({ isPlayingAudio: true });
+        }
+        clipTimer = setTimeout(() => stopClipLocal(), CLIP_SECONDS * 1000);
+        return;
+      }
+      previewAudio.pause();
       if (!ytReady || !ytPlayer) {
         alert("プレイヤー準備中です。数秒後にもう一度押してください。");
         return;
@@ -833,6 +850,7 @@
 
     function stopClipLocal() {
       clearTimeout(clipTimer);
+      previewAudio.pause();
       if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === "function") {
         ytPlayer.pauseVideo();
       }
