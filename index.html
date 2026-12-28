@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hitster Online - レコード年表ゲーム</title>
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --surface: #fffdf9;
+      --ink: #22201d;
+      --muted: #6e685f;
+      --line: #d9d2c5;
+      --accent: #c88a2e;
+      --accent-dark: #a66e1d;
+      --ok: #2e7d52;
+      --ok-bg: #e8f5ee;
+      --ng: #b83a32;
+      --ng-bg: #fceceb;
+      --vinyl: #1a1917;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 560px;
+      margin: 0 auto;
+      padding: 14px 14px 90px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { font-weight: 800; font-size: 1.05rem; letter-spacing: 0.04em; }
+    .badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 6px rgba(34, 32, 29, 0.04);
+    }
+
+    h2 { font-size: 1rem; margin: 0 0 10px; }
+    p { margin: 0 0 10px; line-height: 1.5; font-size: 0.92rem; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+
+    input[type="text"], input[type="number"] {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      font-size: 1rem;
+      background: #fff;
+      color: var(--ink);
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary { background: var(--ink); color: #fff; width: 100%; }
+    .btn-accent { background: var(--accent); color: #fff; width: 100%; }
+    .btn-accent:hover { background: var(--accent-dark); }
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--ink);
+    }
+    .btn-sm { padding: 7px 10px; font-size: 0.82rem; border-radius: 8px; }
+
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+    .stack { display: flex; flex-direction: column; gap: 8px; }
+
+    .seg-group { display: flex; gap: 8px; }
+    .seg-btn {
+      flex: 1;
+      background: #f0ece3;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      font-size: 0.86rem;
+      padding: 10px 8px;
+    }
+    .seg-btn.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: #f0ece3;
+      padding: 4px 10px;
+      border-radius: 10px;
+    }
+    .stepper button {
+      width: 34px; height: 34px; padding: 0;
+      background: #fff; border: 1px solid var(--line); color: var(--ink);
+      font-size: 1.1rem;
+    }
+
+    .score-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 10px;
+    }
+    .score-chip {
+      flex: 0 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      min-width: 92px;
+    }
+    .score-chip.me { border-color: var(--accent); background: #fff9ee; }
+    .score-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px; }
+    .score-val { font-size: 0.78rem; color: var(--muted); }
+
+    .vinyl-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 10px;
+    }
+    .vinyl {
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at center, #2d2b27 0 18%, #111 19% 46%, #23211e 47% 49%, #111 50% 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+      position: relative;
+      overflow: hidden;
+    }
+    .vinyl.spinning { animation: spin 3.2s linear infinite; }
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .vinyl-label {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 900;
+      font-size: 1.35rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #fff;
+      overflow: hidden;
+    }
+    .vinyl-label img { width: 100%; height: 100%; object-fit: cover; }
+
+    .shelf { display: flex; flex-direction: column; gap: 6px; }
+    .record-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 8px 10px;
+    }
+    .record-thumb {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: var(--vinyl);
+      padding: 3px;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .record-thumb img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      display: block;
+    }
+    .record-year { font-size: 1.05rem; font-weight: 800; color: var(--accent-dark); line-height: 1.1; }
+    .record-title { font-size: 0.88rem; font-weight: 700; }
+    .record-artist { font-size: 0.78rem; color: var(--muted); }
+
+    .slot-btn {
+      width: 100%;
+      background: #efeae0;
+      color: var(--muted);
+      border: 1.5px dashed #bfb6a6;
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+    .slot-btn.selected {
+      background: #fff4df;
+      color: var(--accent-dark);
+      border: 2px solid var(--accent);
+    }
+
+    .reveal-card { text-align: center; }
+    .reveal-thumb {
+      width: 100%;
+      max-width: 280px;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 12px;
+      margin: 8px auto;
+      display: block;
+      border: 1px solid var(--line);
+    }
+    .reveal-year { font-size: 2rem; font-weight: 900; color: var(--accent-dark); }
+    .result-banner {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-weight: 800;
+      margin: 10px 0;
+    }
+    .result-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #a9d9bd; }
+    .result-ng { background: var(--ng-bg); color: var(--ng); border: 1px solid #e7b5b1; }
+
+    .chwazi-field {
+      position: fixed;
+      inset: 0;
+      background: #17151f;
+      color: #fff;
+      z-index: 100;
+      touch-action: none;
+      user-select: none;
+      display: flex;
+      flex-direction: column;
+    }
+    .chwazi-top {
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 2;
+      background: rgba(23, 21, 31, 0.85);
+    }
+    .chwazi-arena {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      overflow: hidden;
+    }
+    .touch-ring {
+      position: absolute;
+      width: 96px;
+      height: 96px;
+      margin-left: -48px;
+      margin-top: -48px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      font-weight: 900;
+      pointer-events: none;
+      border: 5px solid #fff;
+      box-shadow: 0 0 24px rgba(255,255,255,0.45);
+      animation: popIn 0.14s ease-out;
+    }
+    .touch-ring.winner {
+      transform: scale(1.18);
+      box-shadow: 0 0 36px rgba(255,255,255,0.8);
+    }
+    .touch-icon { font-size: 1.8rem; line-height: 1; }
+    .touch-rank { font-size: 0.78rem; margin-top: 2px; background: rgba(0,0,0,0.45); padding: 1px 6px; border-radius: 999px; }
+    @keyframes popIn { from { transform: scale(0.4); opacity: 0.5; } to { transform: scale(1); opacity: 1; } }
+
+    .history-toggle {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--ink);
+      color: #fff;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      z-index: 40;
+      border-radius: 0;
+    }
+    .history-drawer {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 60;
+      display: flex;
+      align-items: flex-end;
+    }
+    .history-sheet {
+      background: var(--bg);
+      width: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+      max-height: 78vh;
+      border-radius: 18px 18px 0 0;
+      padding: 16px;
+      overflow-y: auto;
+    }
+
+    #yt-hidden-wrap {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      left: -9999px;
+      top: -9999px;
+      opacity: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .hidden { display: none !important; }
+    .error-msg { color: var(--ng); font-size: 0.86rem; font-weight: 700; margin-top: 8px; }
+    .qr-img { width: 150px; height: 150px; border-radius: 10px; border: 1px solid var(--line); background: #fff; padding: 6px; }
+  </style>
+</head>
+<body>
+
+  <div id="yt-hidden-wrap"><div id="yt-player"></div></div>
+
+  <div class="container">
+    <header>
+      <div class="brand">💿 HITSTER ONLINE</div>
+      <div class="badge" id="room-badge">未参加</div>
+    </header>
+
+    <section id="view-home" class="card">
+      <h2>ニックネームを入力</h2>
+      <div class="stack">
+        <input type="text" id="input-name" placeholder="例：そえた" maxlength="12" />
+        <button class="btn-primary" id="btn-create-room">新しくルームを作る（ホスト）</button>
+        <div style="border-top:1px solid var(--line); margin:8px 0;"></div>
+        <div class="row">
+          <input type="text" id="input-room-code" placeholder="4桁コード" maxlength="4" style="text-align:center; letter-spacing:0.2em;" />
+          <button class="btn-accent" id="btn-join-room">参加する</button>
+        </div>
+        <div id="home-error" class="error-msg hidden"></div>
+      </div>
+    </section>
+
+    <section id="view-lobby" class="hidden">
+      <div class="card" style="text-align:center;">
+        <div class="muted">ルームコード</div>
+        <div id="lobby-code" style="font-size:2.1rem; font-weight:900; letter-spacing:0.2em; margin:4px 0;">----</div>
+        <img id="lobby-qr" class="qr-img" alt="招待QR" />
+        <div class="row" style="margin-top:10px;">
+          <button class="btn-ghost btn-sm" id="btn-copy-url">招待URLをコピー</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>ゲーム設定 <span class="muted" id="setting-role-hint"></span></h2>
+        <div class="stack" style="gap:14px;">
+          <div>
+            <div class="muted" style="margin-bottom:6px;">プレイモード</div>
+            <div class="seg-group">
+              <button class="seg-btn active" data-mode="simultaneous" id="mode-btn-sim">全員同時選択<br><span style="font-size:0.72rem;font-weight:400;">オンライン向け</span></button>
+              <button class="seg-btn" data-mode="chwazi" id="mode-btn-chwazi">物理早押し<br><span style="font-size:0.72rem;font-weight:400;">1台囲む対面用</span></button>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-weight:700; font-size:0.9rem;">勝利枚数（初期1枚込み）</div>
+              <div class="muted" style="font-size:0.78rem;">2〜15枚で設定可能</div>
+            </div>
+            <div class="stepper">
+              <button id="btn-target-minus">−</button>
+              <strong id="lobby-target-cards" style="min-width:24px; text-align:center;">7</strong>
+              <button id="btn-target-plus">＋</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="muted" style="margin-bottom:6px;">ジャンル（複数選択可）</div>
+            <div class="seg-group">
+              <button class="seg-btn active" data-genre="anime" id="genre-btn-anime">アニソン</button>
+              <button class="seg-btn active" data-genre="vocaloid" id="genre-btn-vocaloid">ボカロ</button>
+            </div>
+            <div class="muted" id="lobby-song-count" style="margin-top:6px;">対象曲数：読み込み中...</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>参加者（<span id="lobby-player-count">0</span>人）</h2>
+        <div id="lobby-players" class="stack"></div>
+        <button class="btn-accent" id="btn-start-game" style="margin-top:12px;">ゲーム開始！</button>
+        <div id="lobby-error" class="error-msg hidden"></div>
+      </div>
+    </section>
+
+    <section id="view-playing" class="hidden">
+      <div class="score-bar" id="score-bar"></div>
+
+      <div class="card vinyl-stage">
+        <div class="muted" id="playing-round-label">第 1 問</div>
+        <div class="vinyl" id="playing-vinyl" style="margin:10px 0;">
+          <div class="vinyl-label">?</div>
+        </div>
+        <div id="audio-status" style="font-weight:700; font-size:0.92rem; margin-bottom:8px;">
+          ホストの再生を待っています...
+        </div>
+
+        <div id="host-audio-controls" class="row hidden" style="width:100%;">
+          <button class="btn-primary btn-sm" id="btn-play-clip">▶ サビ30秒</button>
+          <button class="btn-ghost btn-sm" id="btn-stop-clip">⏸ 停止</button>
+          <button class="btn-ghost btn-sm" id="btn-skip-song">⏭ 曲変更</button>
+        </div>
+
+        <div id="host-force-wrap" class="hidden" style="width:100%; margin-top:8px;">
+          <button class="btn-ghost btn-sm" id="btn-force-reveal" style="width:100%;">全員を待たずに答え合わせへ</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>あなたのレコード棚（挟む位置をタップ）</h2>
+        <div class="shelf" id="my-shelf"></div>
+        <button class="btn-accent" id="btn-confirm-guess" style="margin-top:12px;" disabled>
+          ここに決定！
+        </button>
+        <div id="guess-confirmed-msg" class="result-banner result-ok hidden" style="text-align:center;">
+          ✅ 決定しました！他の人の回答を待っています...
+        </div>
+      </div>
+    </section>
+
+    <section id="view-revealed" class="hidden">
+      <div class="score-bar" id="score-bar-reveal"></div>
+
+      <div class="card reveal-card">
+        <div class="muted" id="reveal-round-label">答え合わせ</div>
+        <img id="reveal-thumb" class="reveal-thumb" alt="ジャケットサムネ" />
+        <div class="reveal-year" id="reveal-year">----</div>
+        <div style="font-size:1.15rem; font-weight:800;" id="reveal-title">---</div>
+        <div class="muted" id="reveal-artist">---</div>
+
+        <div id="my-reveal-result" class="result-banner"></div>
+
+        <div class="row" style="margin-top:10px;">
+          <a id="reveal-yt-link" target="_blank" rel="noopener noreferrer" style="flex:1; text-decoration:none;">
+            <button class="btn-ghost btn-sm" style="width:100%;">YouTube（サビから開く）</button>
+          </a>
+        </div>
+
+        <button class="btn-accent hidden" id="btn-next-round" style="margin-top:12px;">次の曲へ</button>
+        <div id="wait-next-msg" class="muted" style="margin-top:10px;">ホストが次の曲へ進むのを待っています...</div>
+      </div>
+    </section>
+
+    <section id="view-finished" class="hidden">
+      <div class="card" style="text-align:center;">
+        <div style="font-size:2.4rem;">🏆</div>
+        <h2 id="winner-text" style="font-size:1.3rem;">優勝決定！</h2>
+        <div id="final-standings" class="stack" style="margin:12px 0; text-align:left;"></div>
+        <button class="btn-primary hidden" id="btn-back-lobby">ロビーに戻る</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="view-chwazi" class="chwazi-field hidden">
+    <div class="chwazi-top">
+      <div>
+        <div style="font-weight:800; font-size:0.95rem;">対面：物理早押し</div>
+        <div style="font-size:0.75rem; color:#bfb9ce;" id="chwazi-status">サビが流れたら好きな場所をタップ！</div>
+      </div>
+      <div class="row" style="flex:0 0 auto; gap:6px;">
+        <button class="btn-accent btn-sm" id="btn-chwazi-play">▶ サビ</button>
+        <button class="btn-ghost btn-sm" id="btn-chwazi-reveal" style="color:#fff; border-color:#555;">答え</button>
+        <button class="btn-ghost btn-sm" id="btn-chwazi-reset" style="color:#fff; border-color:#555;">リセット</button>
+        <button class="btn-ghost btn-sm" id="btn-chwazi-exit" style="color:#fff; border-color:#555;">戻る</button>
+      </div>
+    </div>
+    <div class="chwazi-arena" id="chwazi-arena">
+      <div id="chwazi-answer-box" class="hidden" style="position:absolute; inset:16px; display:flex; align-items:center; justify-content:center; z-index:5;">
+        <div class="card" style="width:100%; max-width:360px; color:var(--ink); text-align:center;">
+          <img id="chwazi-thumb" class="reveal-thumb" alt="サムネ" />
+          <div class="reveal-year" id="chwazi-year">----</div>
+          <div style="font-weight:800; font-size:1.1rem;" id="chwazi-title">---</div>
+          <div class="muted" id="chwazi-artist">---</div>
+          <div class="row" style="margin-top:12px;">
+            <a id="chwazi-yt-link" target="_blank" rel="noopener noreferrer" style="flex:1; text-decoration:none;">
+              <button class="btn-ghost btn-sm" style="width:100%;">YouTube</button>
+            </a>
+            <button class="btn-accent btn-sm" id="btn-chwazi-next">次の曲</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <button class="history-toggle hidden" id="btn-open-history">📜 出題履歴（<span id="history-count">0</span>曲）</button>
+  <div class="history-drawer hidden" id="history-drawer">
+    <div class="history-sheet">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="margin:0;">出題履歴（セットリスト）</h2>
+        <button class="btn-ghost btn-sm" id="btn-close-history">閉じる</button>
+      </div>
+      <div id="history-list" class="shelf"></div>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.youtube.com/iframe_api"></script>
+
+  <script>
+    const firebaseConfig = {
+    apiKey: "AIzaSyCvBKFwYfP-xG_HO3pT3xBvFfqswfu2qiM",
+    authDomain: "quiz-c6e40.firebaseapp.com",
+    projectId: "quiz-c6e40",
+    storageBucket: "quiz-c6e40.firebasestorage.app",
+    messagingSenderId: "1032003567250",
+    appId: "1:1032003567250:web:52d6344fafe82756fcb04b"
+  };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    const CLIP_SECONDS = 30;
+    const CHWAZI_COLORS = ["#f5a623", "#29b6f6", "#ef5350", "#66bb6a", "#ab47bc", "#ff7043"];
+    const CHWAZI_ICONS = ["🐢", "🐙", "🦊", "🐸", "🐼", "🦁"];
+
+    let myUid = null;
+    let currentRoomId = null;
+    let roomUnsub = null;
+    let roomData = null;
+    let allSongs = [];
+    let selectedSlotIdx = null;
+
+    let ytPlayer = null;
+    let ytReady = false;
+    let clipTimer = null;
+
+    let chwaziTouches = [];
+    let chwaziSong = null;
+    let chwaziUsed = new Set();
+
+    const $ = (id) => document.getElementById(id);
+
+    async function init() {
+      try {
+        const res = await fetch("./songs.json", { cache: "no-store" });
+        if (!res.ok) throw new Error("songs.json load failed");
+        allSongs = await res.json();
+      } catch (e) {
+        console.error(e);
+        allSongs = [];
+      }
+
+      const params = new URLSearchParams(location.search);
+      const code = params.get("room");
+      if (code && /^\d{4}$/.test(code)) {
+        $("input-room-code").value = code;
+      }
+
+      auth.onAuthStateChanged((user) => {
+        if (user) {
+          myUid = user.uid;
+        }
+      });
+      if (!auth.currentUser) {
+        await auth.signInAnonymously();
+      }
+      bindEvents();
+    }
+
+    function onYouTubeIframeAPIReady() {
+      ytPlayer = new YT.Player("yt-player", {
+        height: "1",
+        width: "1",
+        videoId: "",
+        playerVars: {
+          autoplay: 0,
+          controls: 0,
+          rel: 0,
+          playsinline: 1
+        },
+        events: {
+          onReady: () => { ytReady = true; },
+          onError: () => {
+            if (isHost()) {
+              $("audio-status").textContent = "⚠ この動画は再生できません。「曲変更」を押してください。";
+            }
+          }
+        }
+      });
+    }
+    window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
+
+    function thumbUrl(videoId) {
+      return `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+    }
+    function ytUrl(videoId, startSec) {
+      return `https://www.youtube.com/watch?v=${videoId}&t=${Math.max(0, Math.floor(startSec || 0))}s`;
+    }
+    function isHost() {
+      return roomData && roomData.hostUid === myUid;
+    }
+    function getSongById(id) {
+      return allSongs.find((s) => s.id === id) || null;
+    }
+    function getFilteredSongs(genres) {
+      const set = new Set(genres || ["anime", "vocaloid"]);
+      return allSongs.filter((s) => (s.genres || []).some((g) => set.has(g)));
+    }
+    function pickRandomSong(pool, usedIds) {
+      const used = new Set(usedIds || []);
+      const avail = pool.filter((s) => !used.has(s.id));
+      if (!avail.length) return null;
+      return avail[Math.floor(Math.random() * avail.length)];
+    }
+
+    function playClipLocal(song) {
+      if (!song) return;
+      clearTimeout(clipTimer);
+      if (!ytReady || !ytPlayer) {
+        alert("プレイヤー準備中です。数秒後にもう一度押してください。");
+        return;
+      }
+      ytPlayer.loadVideoById({
+        videoId: song.videoId,
+        startSeconds: song.startSec || 0
+      });
+      if (currentRoomId && isHost() && roomData.phase === "playing") {
+        db.collection("hitster_rooms").doc(currentRoomId).update({ isPlayingAudio: true });
+      }
+      clipTimer = setTimeout(() => stopClipLocal(), CLIP_SECONDS * 1000);
+    }
+
+    function stopClipLocal() {
+      clearTimeout(clipTimer);
+      if (ytReady && ytPlayer && typeof ytPlayer.pauseVideo === "function") {
+        ytPlayer.pauseVideo();
+      }
+      if (currentRoomId && isHost() && roomData && roomData.phase === "playing") {
+        db.collection("hitster_rooms").doc(currentRoomId).update({ isPlayingAudio: false });
+      }
+    }
+
+    function randomRoomCode() {
+      return String(Math.floor(1000 + Math.random() * 9000));
+    }
+
+    async function createRoom() {
+      const name = $("input-name").value.trim() || "ホスト";
+      const code = randomRoomCode();
+      const ref = db.collection("hitster_rooms").doc(code);
+      const data = {
+        hostUid: myUid,
+        mode: "simultaneous",
+        targetCards: 7,
+        selectedGenres: ["anime", "vocaloid"],
+        phase: "lobby",
+        round: 1,
+        currentSongId: null,
+        usedSongIds: [],
+        isPlayingAudio: false,
+        guesses: {},
+        players: {
+          [myUid]: { name, timeline: [] }
+        },
+        history: [],
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+      await ref.set(data);
+      joinListener(code);
+    }
+
+    async function joinRoom() {
+      const name = $("input-name").value.trim() || "ゲスト";
+      const code = $("input-room-code").value.trim();
+      const err = $("home-error");
+      err.classList.add("hidden");
+      if (!/^\d{4}$/.test(code)) {
+        err.textContent = "4桁のルームコードを入力してください";
+        err.classList.remove("hidden");
+        return;
+      }
+      const ref = db.collection("hitster_rooms").doc(code);
+      const snap = await ref.get();
+      if (!snap.exists) {
+        err.textContent = "ルームが見つかりません";
+        err.classList.remove("hidden");
+        return;
+      }
+      await ref.update({
+        [`players.${myUid}`]: { name, timeline: [] }
+      });
+      joinListener(code);
+    }
+
+    function joinListener(code) {
+      currentRoomId = code;
+      $("room-badge").textContent = `ROOM: ${code}`;
+      if (roomUnsub) roomUnsub();
+      roomUnsub = db.collection("hitster_rooms").doc(code).onSnapshot((snap) => {
+        if (!snap.exists) return;
+        const prevRound = roomData ? roomData.round : null;
+        roomData = snap.data();
+        if (prevRound !== roomData.round && roomData.phase === "playing") {
+          selectedSlotIdx = null;
+        }
+        render();
+      });
+    }
+
+    function showView(id) {
+      ["view-home", "view-lobby", "view-playing", "view-revealed", "view-finished"].forEach((v) => {
+        $(v).classList.toggle("hidden", v !== id);
+      });
+    }
+
+    function render() {
+      if (!roomData) {
+        showView("view-home");
+        $("btn-open-history").classList.add("hidden");
+        return;
+      }
+      $("btn-open-history").classList.remove("hidden");
+      $("history-count").textContent = (roomData.history || []).length;
+
+      if (roomData.phase === "playing" && roomData.mode === "chwazi") {
+        $("view-chwazi").classList.remove("hidden");
+        if (!chwaziSong) loadNextChwaziSong();
+        return;
+      } else {
+        $("view-chwazi").classList.add("hidden");
+      }
+
+      if (roomData.phase === "lobby") {
+        showView("view-lobby");
+        renderLobby();
+      } else if (roomData.phase === "playing") {
+        showView("view-playing");
+        renderPlaying();
+      } else if (roomData.phase === "revealed") {
+        showView("view-revealed");
+        renderRevealed();
+      } else if (roomData.phase === "finished") {
+        showView("view-finished");
+        renderFinished();
+      }
+    }
+
+    function renderLobby() {
+      const host = isHost();
+      $("lobby-code").textContent = currentRoomId;
+      const inviteUrl = `${location.origin}${location.pathname}?room=${currentRoomId}`;
+      $("lobby-qr").src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(inviteUrl)}`;
+      $("setting-role-hint").textContent = host ? "（ホストが変更可能）" : "（ホストが設定中）";
+
+      $("mode-btn-sim").classList.toggle("active", roomData.mode === "simultaneous");
+      $("mode-btn-chwazi").classList.toggle("active", roomData.mode === "chwazi");
+      $("mode-btn-sim").disabled = !host;
+      $("mode-btn-chwazi").disabled = !host;
+
+      $("lobby-target-cards").textContent = roomData.targetCards;
+      $("btn-target-minus").disabled = !host || roomData.targetCards <= 2;
+      $("btn-target-plus").disabled = !host || roomData.targetCards >= 15;
+
+      const genres = roomData.selectedGenres || ["anime", "vocaloid"];
+      $("genre-btn-anime").classList.toggle("active", genres.includes("anime"));
+      $("genre-btn-vocaloid").classList.toggle("active", genres.includes("vocaloid"));
+      $("genre-btn-anime").disabled = !host;
+      $("genre-btn-vocaloid").disabled = !host;
+
+      const pool = getFilteredSongs(genres);
+      $("lobby-song-count").textContent = `対象曲数：${pool.length} 曲`;
+
+      const players = Object.entries(roomData.players || {});
+      $("lobby-player-count").textContent = players.length;
+      $("lobby-players").innerHTML = players.map(([uid, p]) => `
+        <div class="record-row" style="justify-content:space-between;">
+          <strong>${escapeHtml(p.name)}${uid === myUid ? "（あなた）" : ""}</strong>
+          <span class="muted">${uid === roomData.hostUid ? "ホスト" : "参加中"}</span>
+        </div>
+      `).join("");
+
+      $("btn-start-game").classList.toggle("hidden", !host);
+    }
+
+    function renderScoreBar(targetId) {
+      const target = roomData.targetCards;
+      const list = Object.entries(roomData.players || {})
+        .sort((a, b) => (b[1].timeline?.length || 0) - (a[1].timeline?.length || 0));
+      const guesses = roomData.guesses || {};
+      $(targetId).innerHTML = list.map(([uid, p]) => {
+        const done = guesses[uid] !== undefined;
+        const status = roomData.phase === "playing" ? (done ? " ✅" : " …") : "";
+        return `
+          <div class="score-chip ${uid === myUid ? "me" : ""}">
+            <div class="score-name">${escapeHtml(p.name)}${status}</div>
+            <div class="score-val">${(p.timeline || []).length} / ${target}枚</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderPlaying() {
+      renderScoreBar("score-bar");
+      $("playing-round-label").textContent = `第 ${roomData.round} 問（目標 ${roomData.targetCards} 枚）`;
+      $("playing-vinyl").classList.toggle("spinning", !!roomData.isPlayingAudio);
+      $("audio-status").textContent = roomData.isPlayingAudio ? "♪ サビ再生中..." : "ホストの再生ボタンを押してください";
+
+      const host = isHost();
+      $("host-audio-controls").classList.toggle("hidden", !host);
+      $("host-force-wrap").classList.toggle("hidden", !host);
+
+      const me = roomData.players[myUid];
+      const timeline = (me && me.timeline) ? [...me.timeline].sort((a, b) => a.year - b.year) : [];
+      const myGuess = (roomData.guesses || {})[myUid];
+      const confirmed = myGuess !== undefined;
+
+      let html = "";
+      for (let i = 0; i <= timeline.length; i++) {
+        let label = "";
+        if (timeline.length === 0) {
+          label = "ここに入れる";
+        } else if (i === 0) {
+          label = `＋ ここに入れる（${timeline[0].year}年より前）`;
+        } else if (i === timeline.length) {
+          label = `＋ ここに入れる（${timeline[i - 1].year}年より後）`;
+        } else {
+          label = `＋ ここに入れる（${timeline[i - 1].year} 〜 ${timeline[i].year}年）`;
+        }
+
+        const isSel = (confirmed ? myGuess : selectedSlotIdx) === i;
+        html += `<button class="slot-btn ${isSel ? "selected" : ""}" data-slot="${i}" ${confirmed ? "disabled" : ""}>
+          ${isSel ? "💿 仮置き中：" : ""}${label}
+        </button>`;
+
+        if (i < timeline.length) {
+          const item = timeline[i];
+          html += `
+            <div class="record-row">
+              <div class="record-thumb"><img src="${thumbUrl(item.videoId)}" alt="" /></div>
+              <div style="min-width:0;">
+                <div class="record-year">${item.year}年</div>
+                <div class="record-title">${escapeHtml(item.title)}</div>
+                <div class="record-artist">${escapeHtml(item.artist)}</div>
+              </div>
+            </div>
+          `;
+        }
+      }
+      $("my-shelf").innerHTML = html;
+      $("my-shelf").querySelectorAll(".slot-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedSlotIdx = Number(btn.dataset.slot);
+          renderPlaying();
+        });
+      });
+
+      $("btn-confirm-guess").classList.toggle("hidden", confirmed);
+      $("btn-confirm-guess").disabled = selectedSlotIdx === null;
+      $("guess-confirmed-msg").classList.toggle("hidden", !confirmed);
+
+      if (host) {
+        const uids = Object.keys(roomData.players || {});
+        const allDone = uids.length > 0 && uids.every((uid) => (roomData.guesses || {})[uid] !== undefined);
+        if (allDone) {
+          revealRound();
+        }
+      }
+    }
+
+    function renderRevealed() {
+      renderScoreBar("score-bar-reveal");
+      const song = getSongById(roomData.currentSongId);
+      if (!song) return;
+
+      $("reveal-round-label").textContent = `第 ${roomData.round} 問 答え合わせ`;
+      $("reveal-thumb").src = thumbUrl(song.videoId);
+      $("reveal-year").textContent = `${song.year}年`;
+      $("reveal-title").textContent = song.title;
+      $("reveal-artist").textContent = song.artist;
+      $("reveal-yt-link").href = ytUrl(song.videoId, song.startSec);
+
+      const lastHist = (roomData.history || [])[roomData.history.length - 1];
+      const ok = lastHist && lastHist.results ? lastHist.results[myUid] : false;
+      const box = $("my-reveal-result");
+      box.className = `result-banner ${ok ? "result-ok" : "result-ng"}`;
+      box.textContent = ok ? "🎉 正解！レコードが年表に加わりました" : "💦 不正解…次の曲で挽回！";
+
+      $("btn-next-round").classList.toggle("hidden", !isHost());
+      $("wait-next-msg").classList.toggle("hidden", isHost());
+    }
+
+    function renderFinished() {
+      const target = roomData.targetCards;
+      const list = Object.entries(roomData.players || {})
+        .sort((a, b) => (b[1].timeline?.length || 0) - (a[1].timeline?.length || 0));
+      const maxScore = list.length ? (list[0][1].timeline?.length || 0) : 0;
+      const winners = list.filter(([, p]) => (p.timeline?.length || 0) === maxScore).map(([, p]) => p.name);
+      $("winner-text").textContent = winners.length > 1 ? `同時優勝：${winners.join(" / ")}` : `優勝：${winners[0]}！`;
+      $("final-standings").innerHTML = list.map(([, p], idx) => `
+        <div class="record-row" style="justify-content:space-between;">
+          <strong>${idx + 1}位：${escapeHtml(p.name)}</strong>
+          <span><strong>${(p.timeline || []).length}</strong> / ${target}枚</span>
+        </div>
+      `).join("");
+      $("btn-back-lobby").classList.toggle("hidden", !isHost());
+    }
+
+    function renderHistory() {
+      const hist = roomData ? (roomData.history || []) : [];
+      if (!hist.length) {
+        $("history-list").innerHTML = `<div class="muted" style="text-align:center; padding:16px;">まだ出題履歴はありません</div>`;
+        return;
+      }
+      $("history-list").innerHTML = [...hist].reverse().map((h) => `
+        <div class="record-row" style="justify-content:space-between;">
+          <div style="display:flex; gap:10px; align-items:center; min-width:0;">
+            <div class="record-thumb"><img src="${thumbUrl(h.videoId)}" alt="" /></div>
+            <div style="min-width:0;">
+              <div class="record-year">${h.year}年</div>
+              <div class="record-title">${escapeHtml(h.title)}</div>
+              <div class="record-artist">${escapeHtml(h.artist)}</div>
+            </div>
+          </div>
+          <a href="${ytUrl(h.videoId, h.startSec)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none; flex-shrink:0;">
+            <button class="btn-ghost btn-sm">▶</button>
+          </a>
+        </div>
+      `).join("");
+    }
+
+    async function startGame() {
+      const err = $("lobby-error");
+      err.classList.add("hidden");
+      const genres = roomData.selectedGenres || ["anime", "vocaloid"];
+      const pool = getFilteredSongs(genres);
+      if (pool.length < 2) {
+        err.textContent = "対象曲が少なすぎます（2曲以上必要）";
+        err.classList.remove("hidden");
+        return;
+      }
+
+      if (roomData.mode === "chwazi") {
+        chwaziUsed = new Set();
+        await db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "playing" });
+        return;
+      }
+
+      const used = [];
+      const updatedPlayers = {};
+      for (const [uid, p] of Object.entries(roomData.players || {})) {
+        const initSong = pickRandomSong(pool, used) || pool[Math.floor(Math.random() * pool.length)];
+        used.push(initSong.id);
+        updatedPlayers[uid] = { name: p.name, timeline: [initSong] };
+      }
+      const firstSong = pickRandomSong(pool, used);
+      if (!firstSong) {
+        err.textContent = "出題用の曲が足りません";
+        err.classList.remove("hidden");
+        return;
+      }
+      used.push(firstSong.id);
+
+      await db.collection("hitster_rooms").doc(currentRoomId).update({
+        phase: "playing",
+        round: 1,
+        players: updatedPlayers,
+        currentSongId: firstSong.id,
+        usedSongIds: used,
+        isPlayingAudio: false,
+        guesses: {},
+        history: []
+      });
+    }
+
+    function isPlacementCorrect(timeline, slotIdx, songYear) {
+      const sorted = [...timeline].sort((a, b) => a.year - b.year);
+      const leftYear = slotIdx > 0 ? sorted[slotIdx - 1].year : -Infinity;
+      const rightYear = slotIdx < sorted.length ? sorted[slotIdx].year : Infinity;
+      return leftYear <= songYear && songYear <= rightYear;
+    }
+
+    let revealingLock = false;
+    async function revealRound() {
+      if (revealingLock || !isHost() || roomData.phase !== "playing") return;
+      revealingLock = true;
+      try {
+        stopClipLocal();
+        const song = getSongById(roomData.currentSongId);
+        if (!song) return;
+
+        const updatedPlayers = {};
+        const results = {};
+        for (const [uid, p] of Object.entries(roomData.players || {})) {
+          const tl = [...(p.timeline || [])];
+          const guess = (roomData.guesses || {})[uid];
+          const ok = guess !== undefined && isPlacementCorrect(tl, guess, song.year);
+          results[uid] = ok;
+          if (ok) {
+            tl.push(song);
+            tl.sort((a, b) => a.year - b.year);
+          }
+          updatedPlayers[uid] = { name: p.name, timeline: tl };
+        }
+
+        const historyItem = {
+          id: song.id,
+          title: song.title,
+          artist: song.artist,
+          year: song.year,
+          videoId: song.videoId,
+          startSec: song.startSec,
+          results
+        };
+
+        await db.collection("hitster_rooms").doc(currentRoomId).update({
+          phase: "revealed",
+          isPlayingAudio: false,
+          players: updatedPlayers,
+          history: firebase.firestore.FieldValue.arrayUnion(historyItem)
+        });
+      } finally {
+        revealingLock = false;
+      }
+    }
+
+    async function nextRound() {
+      if (!isHost()) return;
+      const target = roomData.targetCards;
+      const hasWinner = Object.values(roomData.players || {}).some((p) => (p.timeline || []).length >= target);
+      if (hasWinner) {
+        await db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "finished" });
+        return;
+      }
+      const pool = getFilteredSongs(roomData.selectedGenres);
+      const nextSong = pickRandomSong(pool, roomData.usedSongIds || []);
+      if (!nextSong) {
+        await db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "finished" });
+        return;
+      }
+      await db.collection("hitster_rooms").doc(currentRoomId).update({
+        phase: "playing",
+        round: (roomData.round || 1) + 1,
+        currentSongId: nextSong.id,
+        usedSongIds: [...(roomData.usedSongIds || []), nextSong.id],
+        isPlayingAudio: false,
+        guesses: {}
+      });
+    }
+
+    async function skipSong() {
+      if (!isHost()) return;
+      stopClipLocal();
+      const pool = getFilteredSongs(roomData.selectedGenres);
+      const alt = pickRandomSong(pool, roomData.usedSongIds || []);
+      if (!alt) {
+        alert("他に選べる曲がありません");
+        return;
+      }
+      await db.collection("hitster_rooms").doc(currentRoomId).update({
+        currentSongId: alt.id,
+        usedSongIds: [...(roomData.usedSongIds || []), alt.id],
+        isPlayingAudio: false,
+        guesses: {}
+      });
+    }
+
+    function loadNextChwaziSong() {
+      const pool = getFilteredSongs(roomData ? roomData.selectedGenres : ["anime", "vocaloid"]);
+      const song = pickRandomSong(pool, [...chwaziUsed]);
+      if (!song) {
+        chwaziUsed.clear();
+        chwaziSong = pool[Math.floor(Math.random() * pool.length)];
+      } else {
+        chwaziSong = song;
+      }
+      if (chwaziSong) chwaziUsed.add(chwaziSong.id);
+      resetChwaziArena();
+    }
+
+    function resetChwaziArena() {
+      chwaziTouches = [];
+      $("chwazi-arena").querySelectorAll(".touch-ring").forEach((el) => el.remove());
+      $("chwazi-answer-box").classList.add("hidden");
+      $("chwazi-status").textContent = "サビが流れたら好きな場所をタップ！";
+    }
+
+    function handleChwaziTouch(e) {
+      if (!$("chwazi-answer-box").classList.contains("hidden")) return;
+      e.preventDefault();
+      const rect = $("chwazi-arena").getBoundingClientRect();
+      for (const touch of e.changedTouches) {
+        if (chwaziTouches.some((t) => t.id === touch.identifier)) continue;
+        const rank = chwaziTouches.length + 1;
+        const x = touch.clientX - rect.left;
+        const y = touch.clientY - rect.top;
+        const color = CHWAZI_COLORS[(rank - 1) % CHWAZI_COLORS.length];
+        const icon = CHWAZI_ICONS[(rank - 1) % CHWAZI_ICONS.length];
+
+        chwaziTouches.push({ id: touch.identifier, rank });
+        const ring = document.createElement("div");
+        ring.className = `touch-ring ${rank === 1 ? "winner" : ""}`;
+        ring.style.left = `${x}px`;
+        ring.style.top = `${y}px`;
+        ring.style.background = `${color}55`;
+        ring.style.borderColor = color;
+        ring.innerHTML = `<div class="touch-icon">${icon}</div><div class="touch-rank">${rank}位</div>`;
+        $("chwazi-arena").appendChild(ring);
+
+        if (rank === 1) {
+          stopClipLocal();
+          $("chwazi-status").textContent = `1位決定！（${icon}）年表のどこに入るか宣言しよう`;
+        }
+      }
+    }
+
+    function bindEvents() {
+      $("btn-create-room").addEventListener("click", createRoom);
+      $("btn-join-room").addEventListener("click", joinRoom);
+
+      $("btn-copy-url").addEventListener("click", async () => {
+        const url = `${location.origin}${location.pathname}?room=${currentRoomId}`;
+        await navigator.clipboard.writeText(url);
+        $("btn-copy-url").textContent = "コピーしました！";
+        setTimeout(() => ($("btn-copy-url").textContent = "招待URLをコピー"), 1500);
+      });
+
+      document.querySelectorAll("[data-mode]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!isHost()) return;
+          db.collection("hitster_rooms").doc(currentRoomId).update({ mode: btn.dataset.mode });
+        });
+      });
+
+      $("btn-target-minus").addEventListener("click", () => {
+        if (!isHost() || roomData.targetCards <= 2) return;
+        db.collection("hitster_rooms").doc(currentRoomId).update({ targetCards: roomData.targetCards - 1 });
+      });
+      $("btn-target-plus").addEventListener("click", () => {
+        if (!isHost() || roomData.targetCards >= 15) return;
+        db.collection("hitster_rooms").doc(currentRoomId).update({ targetCards: roomData.targetCards + 1 });
+      });
+
+      document.querySelectorAll("[data-genre]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!isHost()) return;
+          const g = btn.dataset.genre;
+          const cur = new Set(roomData.selectedGenres || ["anime", "vocaloid"]);
+          if (cur.has(g)) {
+            if (cur.size === 1) return;
+            cur.delete(g);
+          } else {
+            cur.add(g);
+          }
+          db.collection("hitster_rooms").doc(currentRoomId).update({ selectedGenres: [...cur] });
+        });
+      });
+
+      $("btn-start-game").addEventListener("click", startGame);
+      $("btn-play-clip").addEventListener("click", () => playClipLocal(getSongById(roomData.currentSongId)));
+      $("btn-stop-clip").addEventListener("click", stopClipLocal);
+      $("btn-skip-song").addEventListener("click", skipSong);
+      $("btn-force-reveal").addEventListener("click", revealRound);
+
+      $("btn-confirm-guess").addEventListener("click", async () => {
+        if (selectedSlotIdx === null) return;
+        await db.collection("hitster_rooms").doc(currentRoomId).update({
+          [`guesses.${myUid}`]: selectedSlotIdx
+        });
+      });
+
+      $("btn-next-round").addEventListener("click", nextRound);
+      $("btn-back-lobby").addEventListener("click", () => {
+        if (!isHost()) return;
+        db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "lobby", guesses: {} });
+      });
+
+      $("chwazi-arena").addEventListener("touchstart", handleChwaziTouch, { passive: false });
+      $("btn-chwazi-play").addEventListener("click", () => {
+        if (!chwaziSong) loadNextChwaziSong();
+        playClipLocal(chwaziSong);
+      });
+      $("btn-chwazi-reset").addEventListener("click", resetChwaziArena);
+      $("btn-chwazi-reveal").addEventListener("click", () => {
+        stopClipLocal();
+        if (!chwaziSong) return;
+        $("chwazi-thumb").src = thumbUrl(chwaziSong.videoId);
+        $("chwazi-year").textContent = `${chwaziSong.year}年`;
+        $("chwazi-title").textContent = chwaziSong.title;
+        $("chwazi-artist").textContent = chwaziSong.artist;
+        $("chwazi-yt-link").href = ytUrl(chwaziSong.videoId, chwaziSong.startSec);
+        $("chwazi-answer-box").classList.remove("hidden");
+      });
+      $("btn-chwazi-next").addEventListener("click", () => {
+        loadNextChwaziSong();
+      });
+      $("btn-chwazi-exit").addEventListener("click", () => {
+        stopClipLocal();
+        if (isHost()) {
+          db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "lobby" });
+        }
+      });
+
+      $("btn-open-history").addEventListener("click", () => {
+        renderHistory();
+        $("history-drawer").classList.remove("hidden");
+      });
+      $("btn-close-history").addEventListener("click", () => {
+        $("history-drawer").classList.add("hidden");
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    init();
+  </script>
+</body>
+</html>
