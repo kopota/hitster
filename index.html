@@ -145,10 +145,10 @@
       border-radius: 10px;
       padding: 6px 10px;
       font-size: 0.82rem;
-      min-width: 92px;
+      min-width: 100px;
     }
     .score-chip.me { border-color: var(--accent); background: #fff9ee; }
-    .score-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90px; }
+    .score-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 96px; }
     .score-val { font-size: 0.78rem; color: var(--muted); }
 
     .vinyl-stage {
@@ -186,7 +186,6 @@
       border: 2px solid #fff;
       overflow: hidden;
     }
-    .vinyl-label img { width: 100%; height: 100%; object-fit: cover; }
 
     .shelf { display: flex; flex-direction: column; gap: 6px; }
     .record-row {
@@ -198,9 +197,13 @@
       border-radius: 12px;
       padding: 8px 10px;
     }
+    .record-row.base-song {
+      background: #fff9ee;
+      border-color: #e4c896;
+    }
     .record-thumb {
-      width: 50px;
-      height: 50px;
+      width: 54px;
+      height: 54px;
       border-radius: 50%;
       background: var(--vinyl);
       padding: 3px;
@@ -213,6 +216,17 @@
       border-radius: 50%;
       object-fit: cover;
       display: block;
+    }
+    .base-pill {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-weight: 800;
+      background: var(--accent);
+      color: #fff;
+      padding: 1px 6px;
+      border-radius: 999px;
+      margin-left: 6px;
+      vertical-align: middle;
     }
     .record-year { font-size: 1.05rem; font-weight: 800; color: var(--accent-dark); line-height: 1.1; }
     .record-title { font-size: 0.88rem; font-weight: 700; }
@@ -244,6 +258,7 @@
       margin: 8px auto;
       display: block;
       border: 1px solid var(--line);
+      background: var(--vinyl);
     }
     .reveal-year { font-size: 2rem; font-weight: 900; color: var(--accent-dark); }
     .result-banner {
@@ -404,12 +419,12 @@
 
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <div>
-              <div style="font-weight:700; font-size:0.9rem;">勝利枚数（初期1枚込み）</div>
-              <div class="muted" style="font-size:0.78rem;">2〜15枚で設定可能</div>
+              <div style="font-weight:700; font-size:0.9rem;">目標の当たり数（正解数）</div>
+              <div class="muted" style="font-size:0.78rem;">基準曲は含まず、1〜15回で設定</div>
             </div>
             <div class="stepper">
               <button id="btn-target-minus">−</button>
-              <strong id="lobby-target-cards" style="min-width:24px; text-align:center;">7</strong>
+              <strong id="lobby-target-wins" style="min-width:24px; text-align:center;">6</strong>
               <button id="btn-target-plus">＋</button>
             </div>
           </div>
@@ -566,6 +581,16 @@
     const CHWAZI_COLORS = ["#f5a623", "#29b6f6", "#ef5350", "#66bb6a", "#ab47bc", "#ff7043"];
     const CHWAZI_ICONS = ["🐢", "🐙", "🦊", "🐸", "🐼", "🦁"];
 
+    // サムネ取得失敗時のレコード盤フォールバックSVG
+    const FALLBACK_THUMB = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+        <rect width="120" height="120" fill="#1a1917"/>
+        <circle cx="60" cy="60" r="46" fill="#2b2824" stroke="#3f3b35" stroke-width="2"/>
+        <circle cx="60" cy="60" r="22" fill="#c88a2e"/>
+        <circle cx="60" cy="60" r="5" fill="#fff"/>
+      </svg>`
+    );
+
     let myUid = null;
     let currentRoomId = null;
     let roomUnsub = null;
@@ -600,9 +625,7 @@
       }
 
       auth.onAuthStateChanged((user) => {
-        if (user) {
-          myUid = user.uid;
-        }
+        if (user) myUid = user.uid;
       });
       if (!auth.currentUser) {
         await auth.signInAnonymously();
@@ -615,12 +638,7 @@
         height: "1",
         width: "1",
         videoId: "",
-        playerVars: {
-          autoplay: 0,
-          controls: 0,
-          rel: 0,
-          playsinline: 1
-        },
+        playerVars: { autoplay: 0, controls: 0, rel: 0, playsinline: 1 },
         events: {
           onReady: () => { ytReady = true; },
           onError: () => {
@@ -633,9 +651,29 @@
     }
     window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
 
+    // 16:9（黒帯なし mqdefault）→ hqdefault → レコード代替画像の順で確実に拾う
     function thumbUrl(videoId) {
-      return `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`;
+      if (!videoId) return FALLBACK_THUMB;
+      return `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
     }
+    function thumbFallbackHandler(videoId) {
+      if (!videoId) return `this.onerror=null;this.src='${FALLBACK_THUMB}';`;
+      return `if(!this.dataset.triedHq){this.dataset.triedHq='1';this.src='https://i.ytimg.com/vi/${videoId}/hqdefault.jpg';}else{this.onerror=null;this.src='${FALLBACK_THUMB}';}`;
+    }
+    function setSafeThumb(imgEl, videoId) {
+      imgEl.dataset.triedHq = "";
+      imgEl.onerror = () => {
+        if (!imgEl.dataset.triedHq && videoId) {
+          imgEl.dataset.triedHq = "1";
+          imgEl.src = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+        } else {
+          imgEl.onerror = null;
+          imgEl.src = FALLBACK_THUMB;
+        }
+      };
+      imgEl.src = thumbUrl(videoId);
+    }
+
     function ytUrl(videoId, startSec) {
       return `https://www.youtube.com/watch?v=${videoId}&t=${Math.max(0, Math.floor(startSec || 0))}s`;
     }
@@ -663,10 +701,7 @@
         alert("プレイヤー準備中です。数秒後にもう一度押してください。");
         return;
       }
-      ytPlayer.loadVideoById({
-        videoId: song.videoId,
-        startSeconds: song.startSec || 0
-      });
+      ytPlayer.loadVideoById({ videoId: song.videoId, startSeconds: song.startSec || 0 });
       if (currentRoomId && isHost() && roomData.phase === "playing") {
         db.collection("hitster_rooms").doc(currentRoomId).update({ isPlayingAudio: true });
       }
@@ -694,7 +729,7 @@
       const data = {
         hostUid: myUid,
         mode: "simultaneous",
-        targetCards: 7,
+        targetWins: 6, // 指定の当たり数（正解数）
         selectedGenres: ["anime", "vocaloid"],
         phase: "lobby",
         round: 1,
@@ -703,7 +738,7 @@
         isPlayingAudio: false,
         guesses: {},
         players: {
-          [myUid]: { name, timeline: [] }
+          [myUid]: { name, timeline: [], correctCount: 0 }
         },
         history: [],
         updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -730,7 +765,7 @@
         return;
       }
       await ref.update({
-        [`players.${myUid}`]: { name, timeline: [] }
+        [`players.${myUid}`]: { name, timeline: [], correctCount: 0 }
       });
       joinListener(code);
     }
@@ -790,6 +825,7 @@
 
     function renderLobby() {
       const host = isHost();
+      const targetWins = roomData.targetWins || 6;
       $("lobby-code").textContent = currentRoomId;
       const inviteUrl = `${location.origin}${location.pathname}?room=${currentRoomId}`;
       $("lobby-qr").src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(inviteUrl)}`;
@@ -800,9 +836,9 @@
       $("mode-btn-sim").disabled = !host;
       $("mode-btn-chwazi").disabled = !host;
 
-      $("lobby-target-cards").textContent = roomData.targetCards;
-      $("btn-target-minus").disabled = !host || roomData.targetCards <= 2;
-      $("btn-target-plus").disabled = !host || roomData.targetCards >= 15;
+      $("lobby-target-wins").textContent = targetWins;
+      $("btn-target-minus").disabled = !host || targetWins <= 1;
+      $("btn-target-plus").disabled = !host || targetWins >= 15;
 
       const genres = roomData.selectedGenres || ["anime", "vocaloid"];
       $("genre-btn-anime").classList.toggle("active", genres.includes("anime"));
@@ -826,25 +862,27 @@
     }
 
     function renderScoreBar(targetId) {
-      const target = roomData.targetCards;
+      const targetWins = roomData.targetWins || 6;
       const list = Object.entries(roomData.players || {})
-        .sort((a, b) => (b[1].timeline?.length || 0) - (a[1].timeline?.length || 0));
+        .sort((a, b) => (b[1].correctCount || 0) - (a[1].correctCount || 0));
       const guesses = roomData.guesses || {};
       $(targetId).innerHTML = list.map(([uid, p]) => {
         const done = guesses[uid] !== undefined;
         const status = roomData.phase === "playing" ? (done ? " ✅" : " …") : "";
+        const wins = p.correctCount || 0;
         return `
           <div class="score-chip ${uid === myUid ? "me" : ""}">
             <div class="score-name">${escapeHtml(p.name)}${status}</div>
-            <div class="score-val">${(p.timeline || []).length} / ${target}枚</div>
+            <div class="score-val">当たり ${wins} / ${targetWins}</div>
           </div>
         `;
       }).join("");
     }
 
     function renderPlaying() {
+      const targetWins = roomData.targetWins || 6;
       renderScoreBar("score-bar");
-      $("playing-round-label").textContent = `第 ${roomData.round} 問（目標 ${roomData.targetCards} 枚）`;
+      $("playing-round-label").textContent = `第 ${roomData.round} 問（目標：当たり ${targetWins} 回）`;
       $("playing-vinyl").classList.toggle("spinning", !!roomData.isPlayingAudio);
       $("audio-status").textContent = roomData.isPlayingAudio ? "♪ サビ再生中..." : "ホストの再生ボタンを押してください";
 
@@ -878,10 +916,12 @@
         if (i < timeline.length) {
           const item = timeline[i];
           html += `
-            <div class="record-row">
-              <div class="record-thumb"><img src="${thumbUrl(item.videoId)}" alt="" /></div>
+            <div class="record-row ${item.isBase ? "base-song" : ""}">
+              <div class="record-thumb">
+                <img src="${thumbUrl(item.videoId)}" onerror="${thumbFallbackHandler(item.videoId)}" alt="" />
+              </div>
               <div style="min-width:0;">
-                <div class="record-year">${item.year}年</div>
+                <div class="record-year">${item.year}年${item.isBase ? '<span class="base-pill">基準曲</span>' : ""}</div>
                 <div class="record-title">${escapeHtml(item.title)}</div>
                 <div class="record-artist">${escapeHtml(item.artist)}</div>
               </div>
@@ -904,9 +944,7 @@
       if (host) {
         const uids = Object.keys(roomData.players || {});
         const allDone = uids.length > 0 && uids.every((uid) => (roomData.guesses || {})[uid] !== undefined);
-        if (allDone) {
-          revealRound();
-        }
+        if (allDone) revealRound();
       }
     }
 
@@ -916,7 +954,7 @@
       if (!song) return;
 
       $("reveal-round-label").textContent = `第 ${roomData.round} 問 答え合わせ`;
-      $("reveal-thumb").src = thumbUrl(song.videoId);
+      setSafeThumb($("reveal-thumb"), song.videoId);
       $("reveal-year").textContent = `${song.year}年`;
       $("reveal-title").textContent = song.title;
       $("reveal-artist").textContent = song.artist;
@@ -926,23 +964,23 @@
       const ok = lastHist && lastHist.results ? lastHist.results[myUid] : false;
       const box = $("my-reveal-result");
       box.className = `result-banner ${ok ? "result-ok" : "result-ng"}`;
-      box.textContent = ok ? "🎉 正解！レコードが年表に加わりました" : "💦 不正解…次の曲で挽回！";
+      box.textContent = ok ? "🎉 正解！当たり＋1（レコードが年表に加わりました）" : "💦 不正解…当たり数は増えません";
 
       $("btn-next-round").classList.toggle("hidden", !isHost());
       $("wait-next-msg").classList.toggle("hidden", isHost());
     }
 
     function renderFinished() {
-      const target = roomData.targetCards;
+      const targetWins = roomData.targetWins || 6;
       const list = Object.entries(roomData.players || {})
-        .sort((a, b) => (b[1].timeline?.length || 0) - (a[1].timeline?.length || 0));
-      const maxScore = list.length ? (list[0][1].timeline?.length || 0) : 0;
-      const winners = list.filter(([, p]) => (p.timeline?.length || 0) === maxScore).map(([, p]) => p.name);
+        .sort((a, b) => (b[1].correctCount || 0) - (a[1].correctCount || 0));
+      const maxWins = list.length ? (list[0][1].correctCount || 0) : 0;
+      const winners = list.filter(([, p]) => (p.correctCount || 0) === maxWins).map(([, p]) => p.name);
       $("winner-text").textContent = winners.length > 1 ? `同時優勝：${winners.join(" / ")}` : `優勝：${winners[0]}！`;
       $("final-standings").innerHTML = list.map(([, p], idx) => `
         <div class="record-row" style="justify-content:space-between;">
           <strong>${idx + 1}位：${escapeHtml(p.name)}</strong>
-          <span><strong>${(p.timeline || []).length}</strong> / ${target}枚</span>
+          <span>当たり <strong>${p.correctCount || 0}</strong> / ${targetWins}</span>
         </div>
       `).join("");
       $("btn-back-lobby").classList.toggle("hidden", !isHost());
@@ -957,7 +995,9 @@
       $("history-list").innerHTML = [...hist].reverse().map((h) => `
         <div class="record-row" style="justify-content:space-between;">
           <div style="display:flex; gap:10px; align-items:center; min-width:0;">
-            <div class="record-thumb"><img src="${thumbUrl(h.videoId)}" alt="" /></div>
+            <div class="record-thumb">
+              <img src="${thumbUrl(h.videoId)}" onerror="${thumbFallbackHandler(h.videoId)}" alt="" />
+            </div>
             <div style="min-width:0;">
               <div class="record-year">${h.year}年</div>
               <div class="record-title">${escapeHtml(h.title)}</div>
@@ -993,7 +1033,12 @@
       for (const [uid, p] of Object.entries(roomData.players || {})) {
         const initSong = pickRandomSong(pool, used) || pool[Math.floor(Math.random() * pool.length)];
         used.push(initSong.id);
-        updatedPlayers[uid] = { name: p.name, timeline: [initSong] };
+        // 基準曲としてフラグ付与（当たり数 correctCount は 0 からスタート）
+        updatedPlayers[uid] = {
+          name: p.name,
+          timeline: [{ ...initSong, isBase: true }],
+          correctCount: 0
+        };
       }
       const firstSong = pickRandomSong(pool, used);
       if (!firstSong) {
@@ -1035,14 +1080,16 @@
         const results = {};
         for (const [uid, p] of Object.entries(roomData.players || {})) {
           const tl = [...(p.timeline || [])];
+          let wins = p.correctCount || 0;
           const guess = (roomData.guesses || {})[uid];
           const ok = guess !== undefined && isPlacementCorrect(tl, guess, song.year);
           results[uid] = ok;
           if (ok) {
-            tl.push(song);
+            wins += 1;
+            tl.push({ ...song, isBase: false });
             tl.sort((a, b) => a.year - b.year);
           }
-          updatedPlayers[uid] = { name: p.name, timeline: tl };
+          updatedPlayers[uid] = { name: p.name, timeline: tl, correctCount: wins };
         }
 
         const historyItem = {
@@ -1068,8 +1115,8 @@
 
     async function nextRound() {
       if (!isHost()) return;
-      const target = roomData.targetCards;
-      const hasWinner = Object.values(roomData.players || {}).some((p) => (p.timeline || []).length >= target);
+      const targetWins = roomData.targetWins || 6;
+      const hasWinner = Object.values(roomData.players || {}).some((p) => (p.correctCount || 0) >= targetWins);
       if (hasWinner) {
         await db.collection("hitster_rooms").doc(currentRoomId).update({ phase: "finished" });
         return;
@@ -1175,12 +1222,14 @@
       });
 
       $("btn-target-minus").addEventListener("click", () => {
-        if (!isHost() || roomData.targetCards <= 2) return;
-        db.collection("hitster_rooms").doc(currentRoomId).update({ targetCards: roomData.targetCards - 1 });
+        const cur = roomData.targetWins || 6;
+        if (!isHost() || cur <= 1) return;
+        db.collection("hitster_rooms").doc(currentRoomId).update({ targetWins: cur - 1 });
       });
       $("btn-target-plus").addEventListener("click", () => {
-        if (!isHost() || roomData.targetCards >= 15) return;
-        db.collection("hitster_rooms").doc(currentRoomId).update({ targetCards: roomData.targetCards + 1 });
+        const cur = roomData.targetWins || 6;
+        if (!isHost() || cur >= 15) return;
+        db.collection("hitster_rooms").doc(currentRoomId).update({ targetWins: cur + 1 });
       });
 
       document.querySelectorAll("[data-genre]").forEach((btn) => {
@@ -1226,7 +1275,7 @@
       $("btn-chwazi-reveal").addEventListener("click", () => {
         stopClipLocal();
         if (!chwaziSong) return;
-        $("chwazi-thumb").src = thumbUrl(chwaziSong.videoId);
+        setSafeThumb($("chwazi-thumb"), chwaziSong.videoId);
         $("chwazi-year").textContent = `${chwaziSong.year}年`;
         $("chwazi-title").textContent = chwaziSong.title;
         $("chwazi-artist").textContent = chwaziSong.artist;
