@@ -41,7 +41,7 @@
       align-items: center;
       gap: 8px;
       margin-bottom: 12px;
-      padding-bottom: 10px;
+      padding: 4px 0 10px 50px;
       border-bottom: 1px solid var(--line);
     }
     .brand { font-weight: 800; font-size: 1.02rem; letter-spacing: 0.04em; white-space: nowrap; }
@@ -412,6 +412,16 @@
       overflow: hidden;
     }
 
+
+    .btn-hamburger { position:fixed; top:10px; left:10px; z-index:60; width:42px; height:42px; padding:0; border-radius:999px; background:var(--surface); border:1px solid var(--line); color:var(--ink); font-size:1.15rem; line-height:1; box-shadow:0 2px 8px rgba(34,32,29,.12); }
+    .menu-overlay { position:fixed; inset:0; background:rgba(20,18,15,.45); z-index:70; }
+    .menu-drawer { position:fixed; top:0; left:0; bottom:0; width:min(280px,82vw); background:var(--surface); z-index:71; padding:18px 14px; box-shadow:4px 0 20px rgba(34,32,29,.18); display:flex; flex-direction:column; gap:8px; overflow-y:auto; }
+    .menu-title { font-weight:800; margin:2px 4px 10px; }
+    .menu-item { text-align:left; background:transparent; border:1px solid var(--line); color:var(--ink); width:100%; }
+    .rules-modal { position:fixed; inset:0; background:rgba(20,18,15,.5); z-index:80; display:flex; align-items:center; justify-content:center; padding:16px; }
+    .rules-sheet { background:var(--surface); border-radius:14px; max-width:520px; width:100%; max-height:86vh; overflow-y:auto; padding:18px; }
+    .rules-sheet li { margin-bottom:7px; line-height:1.55; font-size:.92rem; }
+    .rules-sheet ul { margin:0 0 12px; padding-left:1.2em; }
     .hidden { display: none !important; }
     .error-msg { color: var(--ng); font-size: 0.86rem; font-weight: 700; margin-top: 8px; }
     .qr-img { width: 170px; height: 170px; border-radius: 10px; border: 1px solid var(--line); background: #fff; padding: 6px; }
@@ -421,6 +431,39 @@
 <body>
 
   <div id="yt-hidden-wrap"><div id="yt-player"></div></div>
+
+
+  <button class="btn-hamburger" id="btn-hamburger" aria-label="メニューを開く">☰</button>
+  <div class="menu-overlay hidden" id="menu-overlay"></div>
+  <nav class="menu-drawer hidden" id="menu-drawer" aria-label="メニュー">
+    <div class="menu-title">💿 HITSTER ONLINE</div>
+    <button class="menu-item" id="btn-menu-rules">📖 ルール</button>
+    <button class="menu-item" id="btn-menu-home">🏠 ホームに戻る</button>
+    <button class="menu-item" id="btn-menu-logout">🚪 ログアウト</button>
+    <button class="menu-item" id="btn-menu-close">閉じる</button>
+  </nav>
+  <div class="rules-modal hidden" id="rules-modal">
+    <div class="rules-sheet">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="margin:0;">📖 ルール</h2>
+        <button class="btn-ghost btn-sm" id="btn-close-rules">閉じる</button>
+      </div>
+      <ul>
+        <li>マスターが部屋を作り、参加者は4桁コード（または招待QR・URL）で参加します。</li>
+        <li>ロビーでマスターがプレイモード・目標の当たり数（1〜15回、初期値6回）・ジャンル（アニソン／ボカロ／J-POP、複数選択可）を設定します。</li>
+        <li>ゲーム開始時、全員のレコード棚に基準曲が1曲ずつ入ります（基準曲は当たり数に含みません）。</li>
+        <li>毎問、曲のサビ30秒が流れます（再生はホストが行います）。曲名や発売年は伏せられています。</li>
+        <li>自分のレコード棚の「ここに入れる」をタップして、この曲が年表のどこに入るか（何年と何年の間か）を選び、「ここに決定！」で確定します。</li>
+        <li>全員が決定すると答え合わせになります（ホストは全員を待たずに進めることもできます）。</li>
+        <li>位置が正しければ当たり＋1で、その曲が自分の年表に加わります。不正解のときは当たり数は増えず、曲も加わりません。</li>
+        <li>目標の当たり数に届いた人が出た次の進行で結果発表になります。同数の人が複数いれば同時優勝です。</li>
+        <li>プレイ中、プレイヤー名をタップするとその人の15秒解答タイマーが始まります。</li>
+        <li>物理早押しモード（1台を囲む対面用）では、サビが流れたら画面をタップした順に順位が決まり、1位の人が年表のどこに入るか口頭で宣言します。</li>
+        <li>出題履歴ボタンから、これまで出た曲のセットリストを見返せます。</li>
+      </ul>
+      <button class="btn-primary" id="btn-close-rules2">わかった</button>
+    </div>
+  </div>
 
   <div class="container">
     <header>
@@ -1454,8 +1497,54 @@
       }
     }
 
+
+    function closeMenu() {
+      $("menu-drawer").classList.add("hidden");
+      $("menu-overlay").classList.add("hidden");
+    }
+    function detachRoom() {
+      if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+      roomData = null;
+      currentRoomId = null;
+      showInvitePage = false;
+      selectedSlotIdx = null;
+      stopClipLocal();
+      clearInterval(turnTimerInterval);
+      $("view-chwazi").classList.add("hidden");
+      $("btn-open-history").classList.add("hidden");
+      $("room-badge").textContent = "未参加";
+      history.replaceState(null, "", location.pathname);
+      showView("view-home");
+    }
+    async function logout() {
+      closeMenu();
+      detachRoom();
+      localStorage.removeItem(STORAGE_ROOM_KEY);
+      $("input-name").value = "";
+      $("input-room-code").value = "";
+      $("input-master-pass").value = "";
+      try {
+        await auth.signOut();
+        await auth.signInAnonymously();
+        myUid = auth.currentUser ? auth.currentUser.uid : null;
+      } catch (e) { console.error(e); }
+    }
+
     function bindEvents() {
       $("btn-soft-refresh").addEventListener("click", softRefresh);
+      $("btn-hamburger").addEventListener("click", () => {
+        $("menu-drawer").classList.remove("hidden");
+        $("menu-overlay").classList.remove("hidden");
+      });
+      $("btn-menu-close").addEventListener("click", closeMenu);
+      $("menu-overlay").addEventListener("click", closeMenu);
+      $("btn-menu-rules").addEventListener("click", () => { closeMenu(); $("rules-modal").classList.remove("hidden"); });
+      $("btn-close-rules").addEventListener("click", () => $("rules-modal").classList.add("hidden"));
+      $("btn-close-rules2").addEventListener("click", () => $("rules-modal").classList.add("hidden"));
+      $("rules-modal").addEventListener("click", (e) => { if (e.target === $("rules-modal")) $("rules-modal").classList.add("hidden"); });
+      $("btn-menu-home").addEventListener("click", () => { closeMenu(); detachRoom(); });
+      $("btn-menu-logout").addEventListener("click", logout);
+
       $("btn-stop-timer").addEventListener("click", stopPlayerTimer);
 
       $("btn-toggle-master").addEventListener("click", () => {
