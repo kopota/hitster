@@ -510,6 +510,7 @@
             <div class="seg-group">
               <button class="seg-btn active" data-genre="anime" id="genre-btn-anime">アニソン</button>
               <button class="seg-btn active" data-genre="vocaloid" id="genre-btn-vocaloid">ボカロ</button>
+              <button class="seg-btn active" data-genre="jpop" id="genre-btn-jpop">J-POP</button>
             </div>
             <div class="muted" id="lobby-song-count" style="margin-top:6px;">対象曲数：読み込み中...</div>
           </div>
@@ -807,7 +808,7 @@
       return allSongs.find((s) => s.id === id) || null;
     }
     function getFilteredSongs(genres) {
-      const set = new Set(genres || ["anime", "vocaloid"]);
+      const set = new Set(genres || ["anime", "vocaloid", "jpop"]);
       return allSongs.filter((s) => (s.genres || []).some((g) => set.has(g)));
     }
     function pickRandomSong(pool, usedIds) {
@@ -941,7 +942,7 @@
         hostUid: myUid,
         mode: "simultaneous",
         targetWins: 6,
-        selectedGenres: ["anime", "vocaloid"],
+        selectedGenres: ["anime", "vocaloid", "jpop"],
         phase: "lobby",
         round: 1,
         currentSongId: null,
@@ -1072,11 +1073,13 @@
       $("btn-target-minus").disabled = !host || targetWins <= 1;
       $("btn-target-plus").disabled = !host || targetWins >= 15;
 
-      const genres = roomData.selectedGenres || ["anime", "vocaloid"];
+      const genres = roomData.selectedGenres || ["anime", "vocaloid", "jpop"];
       $("genre-btn-anime").classList.toggle("active", genres.includes("anime"));
       $("genre-btn-vocaloid").classList.toggle("active", genres.includes("vocaloid"));
+      $("genre-btn-jpop").classList.toggle("active", genres.includes("jpop"));
       $("genre-btn-anime").disabled = !host;
       $("genre-btn-vocaloid").disabled = !host;
+      $("genre-btn-jpop").disabled = !host;
 
       const pool = getFilteredSongs(genres);
       $("lobby-song-count").textContent = `対象曲数：${pool.length} 曲`;
@@ -1259,7 +1262,7 @@
     async function startGame() {
       const err = $("lobby-error");
       err.classList.add("hidden");
-      const genres = roomData.selectedGenres || ["anime", "vocaloid"];
+      const genres = roomData.selectedGenres || ["anime", "vocaloid", "jpop"];
       const pool = getFilteredSongs(genres);
       if (pool.length < 2) {
         err.textContent = "対象曲が少なすぎます（2曲以上必要）";
@@ -1403,7 +1406,7 @@
     }
 
     function loadNextChwaziSong() {
-      const pool = getFilteredSongs(roomData ? roomData.selectedGenres : ["anime", "vocaloid"]);
+      const pool = getFilteredSongs(roomData ? roomData.selectedGenres : ["anime", "vocaloid", "jpop"]);
       const song = pickRandomSong(pool, [...chwaziUsed]);
       if (!song) {
         chwaziUsed.clear();
@@ -1509,7 +1512,7 @@
         btn.addEventListener("click", () => {
           if (!isHost()) return;
           const g = btn.dataset.genre;
-          const cur = new Set(roomData.selectedGenres || ["anime", "vocaloid"]);
+          const cur = new Set(roomData.selectedGenres || ["anime", "vocaloid", "jpop"]);
           if (cur.has(g)) {
             if (cur.size === 1) return;
             cur.delete(g);
